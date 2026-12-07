@@ -1,0 +1,347 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{cite}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\input{numbers.tex}
+\graphicspath{{figures/}}
+
+\title{PID versus LQR/LQI Control of a\\ Two-Axis Ball-and-Plate System with an Observer}
+\author{\IEEEauthorblockN{Devarshi Patel}
+\IEEEauthorblockA{Department of Mechanical, Materials, and Aerospace Engineering, Illinois Institute of Technology\\
+MMAE 543: Modern Control Systems, Fall 2026}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A ball on a plate is balanced by tilting the plate about two axes. A camera measures the ball position and two servos set the tilt. The nonlinear model is linearized at the level plate with the ball at rest at the center. Controllability and observability are checked. A PID controller (pole placement) is compared with LQR and LQI, all using a Luenberger observer for the velocity. The controllers are tested on the nonlinear model with servo lag, sampling, camera noise and a constant disturbance. LQR gives the fastest response but leaves a steady-state error under the disturbance; PID and LQI remove this error.
+\end{abstract}
+
+\section{Introduction}
+The ball-and-plate is a common control benchmark \cite{awtar2002}. It was chosen because it is open-loop unstable, it has two inputs and two outputs, its model is nonlinear, and only the ball position is measured, so a state estimator is needed. These are the main topics of the course \cite{arcak,murray}. The setup is based on a camera-and-servo balancing platform \cite{repo}. All parameters are nominal values and all results are from simulation.
+
+The steps are: derive and linearize the model (Section~II), check stability, controllability and observability (Section~III), design PID, LQR, LQI and an observer (Section~IV), compare them in simulation (Section~V), and check robustness (Section~VI).
+
+\section{Model and Linearization}
+\subsection{Equation of motion}
+A solid ball with mass $m$, radius $r$ and inertia $I=\frac25mr^2$ rolls without slipping on a plate tilted by angle $\alpha$. Along the plate,
+\begin{equation}
+m\ddot s=mg\sin\alpha-F_t,\qquad I\dot\omega=rF_t,\qquad \ddot s=r\dot\omega,
+\end{equation}
+where $F_t$ is the friction force at the contact. Using the last two equations, $F_t=I\ddot s/r^2$. Substituting into the first equation gives
+\begin{equation}
+\ddot s=\gamma g\sin\alpha,\qquad \gamma=\frac{1}{1+I/(mr^2)}=\frac57 .
+\end{equation}
+The mass and radius cancel. With two tilt angles $\alpha$ (outer axis) and $\beta$ (inner axis), the model is
+\begin{equation}
+\ddot x=\gamma g\sin\alpha,\qquad \ddot y=\gamma g\cos\alpha\sin\beta .
+\label{eq:nl}
+\end{equation}
+Assumptions: no slip, no rolling friction, and the plate rotates slowly enough that its angular acceleration can be ignored.
+
+The servo is modeled as a first-order lag, $\dot\alpha=(\alpha_{\rm cmd}-\alpha)/\tau$, with rate and angle limits (Table~\ref{tab:par}). The servo is included in the simulation but not in the design model, so it acts as an unmodeled dynamic.
+
+\begin{table}[t]
+\centering
+\caption{Parameters.}
+\label{tab:par}
+\footnotesize
+\begin{tabular}{lll}
+\toprule
+Symbol & Value & Meaning\\
+\midrule
+$g$, $\gamma$ & 9.81 m/s$^2$, 5/7 & gravity, solid ball factor\\
+$k=\gamma g$ & \kgain{} m/s$^2$/rad & input gain\\
+$\tau$ & 40 ms & servo time constant\\
+$|\dot\alpha|$, $|\alpha|$ & 8 rad/s, 15$^\circ$ & servo limits\\
+$T_s$ & 20 ms & camera and controller period\\
+$\sigma$ & 1 mm & camera noise (std.)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Linearization}
+The states, inputs and outputs are
+\begin{equation}
+\bm x=\begin{bmatrix}x\\y\\v_x\\v_y\end{bmatrix},\quad
+\bm u=\begin{bmatrix}\alpha\\\beta\end{bmatrix},\quad
+\bm y=\begin{bmatrix}x\\y\end{bmatrix}.
+\end{equation}
+The operating point is the ball at rest at the center of a level plate: $\bm x_e=\bm 0$, $\bm u_e=\bm 0$. Taking derivatives of (\ref{eq:nl}) at this point:
+\begin{align}
+\frac{\partial\ddot x}{\partial\alpha}&=\gamma g\cos\alpha=k, &
+\frac{\partial\ddot x}{\partial\beta}&=0,\nonumber\\
+\frac{\partial\ddot y}{\partial\alpha}&=-\gamma g\sin\alpha\sin\beta=0, &
+\frac{\partial\ddot y}{\partial\beta}&=\gamma g\cos\alpha\cos\beta=k .\nonumber
+\end{align}
+So the cross terms are zero at the operating point and
+\begin{equation}
+A=\begin{bmatrix}0&0&1&0\\0&0&0&1\\0&0&0&0\\0&0&0&0\end{bmatrix},\;
+B=\begin{bmatrix}0&0\\0&0\\k&0\\0&k\end{bmatrix},\;
+C=\begin{bmatrix}1&0&0&0\\0&1&0&0\end{bmatrix},
+\end{equation}
+with $D=0$ and $k=\gamma g=\kgain$. The approximation $\sin\alpha\approx\alpha$ has an error of 0.5\% at $10^\circ$ and 1.2\% at $15^\circ$, so it is good for the tilts used here.
+
+The two axes are identical and independent in the linear model. Each axis is a double integrator:
+\begin{equation}
+A_1=\begin{bmatrix}0&1\\0&0\end{bmatrix},\quad B_1=\begin{bmatrix}0\\k\end{bmatrix},\quad C_1=\begin{bmatrix}1&0\end{bmatrix}.
+\end{equation}
+The controllers are designed for one axis and the same gains are used on the other axis.
+
+\subsection{Discrete-time model}
+The camera and the controller run at $T_s=20$~ms with a zero-order hold. Since $A_1^2=0$, $e^{A_1T_s}=I+A_1T_s$, and
+\begin{equation}
+A_d=\begin{bmatrix}1&T_s\\0&1\end{bmatrix},\qquad
+B_d=\int_0^{T_s}e^{A_1t}B_1\,dt=k\begin{bmatrix}T_s^2/2\\T_s\end{bmatrix}.
+\end{equation}
+This model is used inside the observer.
+
+\section{System Analysis}
+\textit{Stability.} Both eigenvalues of $A_1$ are 0 and $A_1$ is a Jordan block, so the open loop is unstable: a small initial velocity makes the ball drift away.
+
+\textit{Controllability and observability.} For one axis,
+\begin{equation}
+\mathcal C=[B_1\;\;A_1B_1]=\begin{bmatrix}0&k\\k&0\end{bmatrix},\qquad
+\mathcal O=\begin{bmatrix}C_1\\C_1A_1\end{bmatrix}=\begin{bmatrix}1&0\\0&1\end{bmatrix}.
+\end{equation}
+Both have rank 2. For the full model the ranks are \rankC{} and \rankO. The system is controllable and observable, so it is also stabilizable and detectable, and there are no uncontrollable or unobservable modes. Observability means the velocity can be estimated from the position measurement.
+
+\textit{Integral state.} For PID and LQI an integral state $\dot z=x$ is added:
+\begin{equation}
+A_a=\begin{bmatrix}0&C_1\\\bm 0&A_1\end{bmatrix},\qquad B_a=\begin{bmatrix}0\\B_1\end{bmatrix}.
+\end{equation}
+$(A_a,B_a)$ has controllability rank 3, so all three poles can be placed.
+
+
+\section{Controller Design}
+\subsection{PID by pole placement (baseline)}
+The control law is $\alpha=-(K_Px+K_Iz+K_D\dot x)$ with $\dot z=x$. With $\ddot x=k\alpha$, the closed loop for $[z\;x\;\dot x]^T$ is
+\begin{equation}
+A_{\rm PID}=\begin{bmatrix}0&1&0\\0&0&1\\-kK_I&-kK_P&-kK_D\end{bmatrix},
+\end{equation}
+and its characteristic polynomial is $s^3+kK_Ds^2+kK_Ps+kK_I$. The desired polynomial is $(s+p)(s^2+2\zeta\omega_ns+\omega_n^2)$. Matching coefficients:
+\begin{equation}
+K_D=\frac{2\zeta\omega_n+p}{k},\quad
+K_P=\frac{\omega_n^2+2\zeta\omega_np}{k},\quad
+K_I=\frac{p\,\omega_n^2}{k}.
+\end{equation}
+I chose $p=\omega_n=3$~rad/s and $\zeta=0.8$, which gives poles at $-3$ and $-2.4\pm1.8j$ and
+$K_P=\PIDKp$, $K_I=\PIDKi$, $K_D=\PIDKd$.
+
+\subsection{LQR (primary)}
+LQR minimizes
+\begin{equation}
+J=\int_0^\infty(\bm x_1^TQ\bm x_1+R\alpha^2)\,dt .
+\end{equation}
+The weights follow Bryson's rule (one over the largest acceptable value squared):
+\begin{equation}
+Q=\begin{bmatrix}1/x_{\max}^2&0\\0&1/v_{\max}^2\end{bmatrix},\qquad R=\frac{1}{\alpha_{\max}^2},
+\end{equation}
+with $x_{\max}=30$~mm, $v_{\max}=0.15$~m/s and $\alpha_{\max}=0.1$~rad. The gain is $K=R^{-1}B_1^TP$, where $P$ solves the Riccati equation
+\begin{equation}
+A_1^TP+PA_1-PB_1R^{-1}B_1^TP+Q=0 .
+\end{equation}
+For this $2\times2$ case it can be solved by hand. Let $P=\begin{bmatrix}p_{11}&p_{12}\\p_{12}&p_{22}\end{bmatrix}$, $q_x=Q_{11}$, $q_v=Q_{22}$ and $c=k^2/R$. The terms of the Riccati equation are
+\begin{equation}
+A_1^TP+PA_1=\begin{bmatrix}0&p_{11}\\p_{11}&2p_{12}\end{bmatrix},\quad
+B_1R^{-1}B_1^T=\begin{bmatrix}0&0\\0&c\end{bmatrix},
+\end{equation}
+\begin{equation}
+PB_1R^{-1}B_1^TP=c\begin{bmatrix}p_{12}^2&p_{12}p_{22}\\p_{12}p_{22}&p_{22}^2\end{bmatrix}.
+\end{equation}
+Setting each entry of the sum to zero gives three scalar equations:
+\begin{align}
+(1,1):&\quad q_x-c\,p_{12}^2=0,\nonumber\\
+(1,2):&\quad p_{11}-c\,p_{12}p_{22}=0,\\
+(2,2):&\quad 2p_{12}+q_v-c\,p_{22}^2=0.\nonumber
+\end{align}
+The positive roots (needed for $P>0$) are $p_{12}=\sqrt{q_x/c}$ and $p_{22}=\sqrt{(q_v+2p_{12})/c}$. The gain is
+\begin{equation}
+K=R^{-1}B_1^TP=\frac kR\begin{bmatrix}p_{12}&p_{22}\end{bmatrix}=\begin{bmatrix}\LQRKp&\LQRKd\end{bmatrix},
+\end{equation}
+which matches the numerical solver. Note that $K_1=\sqrt{q_x/R}=\alpha_{\max}/x_{\max}$. The closed-loop matrix and its characteristic polynomial are
+\begin{equation}
+A_1-B_1K=\begin{bmatrix}0&1\\-kK_1&-kK_2\end{bmatrix},\quad s^2+8.28s+23.36,
+\end{equation}
+with poles $-4.14\pm2.49j$ ($\omega_n=4.83$~rad/s, $\zeta=0.86$).
+
+\subsection{LQI}
+LQR has no integral action, so it cannot remove a constant disturbance. LQI is LQR on the augmented system $(A_a,B_a)$ with weight $1/z_{\max}^2$ on $z$. With $z_{\max}=0.05$~m$\cdot$s the gains are $[K_I\;K_P\;K_D]=[\LQIKi\;\LQIKp\;\LQIKd]$ and the poles are $-0.60$ and $-4.12\pm2.50j$. A larger integral weight ($z_{\max}=0.02$) made the integrator faster but reduced the phase margin to $24^\circ$, so it was not used.
+
+PID and LQI have the same form: feedback on $z$, $x$ and $\dot x$. Only the method of choosing the gains is different.
+
+\subsection{Luenberger observer}
+Only $x$ is measured, so the velocity is estimated:
+\begin{equation}
+\dot{\hat{\bm x}}=A_1\hat{\bm x}+B_1\alpha+L(y-C_1\hat{\bm x}).
+\end{equation}
+The error $\bm e=\bm x-\hat{\bm x}$ follows $\dot{\bm e}=(A_1-LC_1)\bm e$, where
+\begin{equation}
+A_1-LC_1=\begin{bmatrix}-l_1&1\\-l_2&0\end{bmatrix},
+\end{equation}
+with characteristic polynomial $s^2+l_1s+l_2$.
+I placed the observer poles at $-10\pm10j$, about 2--3 times faster than the controller poles. Then $(s+10)^2+100=s^2+20s+200$ gives $L=[\Lone\;\;\Ltwo]^T$.
+
+\textit{Separation principle.} With $\alpha=-K\hat{\bm x}=-K(\bm x-\bm e)$, the closed loop in $(\bm x,\bm e)$ is
+\begin{equation}
+\begin{bmatrix}\dot{\bm x}\\\dot{\bm e}\end{bmatrix}=
+\begin{bmatrix}A_1-B_1K&B_1K\\0&A_1-LC_1\end{bmatrix}
+\begin{bmatrix}\bm x\\\bm e\end{bmatrix}.
+\end{equation}
+The matrix is block upper-triangular, so its eigenvalues are the controller poles plus the observer poles. They can be designed separately (Fig.~\ref{fig:poles}).
+
+\textit{Discrete implementation.} In the simulation the observer runs at each sample $k$ in two steps, a prediction with the model and a correction with the measurement:
+\begin{align}
+\hat{\bm x}_k^-&=A_d\hat{\bm x}_{k-1}+B_d\alpha_{k-1},\nonumber\\
+\hat{\bm x}_k&=\hat{\bm x}_k^-+M(y_k-C_1\hat{\bm x}_k^-),
+\end{align}
+where $M$ places the poles at $z=e^{(-10\pm10j)T_s}$. The sampling frequency $2\pi/T_s=314$~rad/s is about 22 times the fastest observer pole (14~rad/s), so 50~Hz is fast enough. The PID and LQI integrator uses the measured position, $z_k=z_{k-1}+T_sy_k$. Fig.~\ref{fig:block} shows the loop.
+
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}[>=Latex, font=\footnotesize,
+ blk/.style={draw, rounded corners=1pt, minimum height=7mm, minimum width=13mm, align=center}]
+\node[blk] (ctrl) {Controller\\$-K[z;\hat{\bm x}]$};
+\node[blk, right=10mm of ctrl] (servo) {Servo\\$1/(\tau s{+}1)$};
+\node[blk, right=8mm of servo] (plant) {Ball\\$\ddot x=\gamma g\sin\alpha$};
+\node[blk, below=7mm of servo] (obs) {Observer};
+\node[blk, below=7mm of ctrl] (int) {Integrator\\$z_k$};
+\draw[->] (ctrl) -- node[above]{$\alpha_{\rm cmd}$} (servo);
+\draw[->] (servo) -- node[above]{$\alpha$} (plant);
+\coordinate (yo) at ($(plant.east)+(3mm,0)$);
+\draw (plant.east) -- (yo);
+\node[right] at (yo) {$y$};
+\draw[->] (yo) |- (obs.east);
+\draw[->] (yo) |- ($(int.south)+(0,-3mm)$) -- (int.south);
+\draw[->] (obs.west) -- node[below]{$\hat{\bm x}$} ($(ctrl.south east)+(-2mm,-7mm)$) -- ($(ctrl.south east)+(-2mm,0)$);
+\draw[->] (int.north) -- (int.north |- ctrl.south);
+\end{tikzpicture}
+\caption{Control loop for one axis. LQR uses only $\hat{\bm x}$.}
+\label{fig:block}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_poles.png}
+\caption{Open-loop, controller and observer poles for one axis.}
+\label{fig:poles}
+\end{figure}
+
+\section{Simulation Results}
+All controllers use the same observer, sampling, tilt limit and nonlinear model (\ref{eq:nl}) with servo lag.
+
+\subsection{Regulation}
+The ball starts at $x=40$~mm at rest. Results are in Fig.~\ref{fig:reg} and Table~\ref{tab:reg}. Settling time uses a 2\% band, IAE is $\int|x|\,dt$, and effort is $\int\alpha_{\rm cmd}^2\,dt$.
+
+\begin{table}[t]
+\centering
+\caption{Regulation from 40 mm.}
+\label{tab:reg}
+\footnotesize\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lccccc}
+\toprule
+ & Settle [s] & OS [\%] & Peak $|\alpha_{\rm cmd}|$ [$^\circ$] & IAE [m\,s] & Effort [rad$^2$s]\\
+\midrule
+PID & \PIDsettle & \PIDover & \PIDpeak & \PIDiae & \PIDeffort\\
+LQI & \LQIsettle & \LQIover & \LQIpeak & \LQIiae & \LQIeffort\\
+LQR & \LQRsettle & \LQRover & \LQRpeak & \LQRiae & \LQReffort\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+LQR is the fastest, has almost no overshoot and uses the least effort. PID and LQI overshoot because the integral state builds up while the ball is far from the center. LQI has less overshoot than PID but a longer tail, because its integrator pole ($-0.60$) is slow.
+
+With 1~mm camera noise (average of 5 runs, $t>4$~s), the position RMS is \PIDnx, \LQInx{} and \LQRnx~mm and the tilt RMS is \PIDna, \LQIna{} and \LQRna$^\circ$ for PID, LQI and LQR. The noise level is similar for all three because they use the same observer.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig_regulation.png}
+\caption{Regulation from $x(0)=40$~mm on the nonlinear model with servo lag. Top: ball position. Bottom: tilt command.}
+\label{fig:reg}
+\end{figure*}
+
+\subsection{Observer}
+Fig.~\ref{fig:est} shows a run where the observer starts with a wrong estimate (10~mm and 20~mm/s). The position error is below 0.1~mm after \estsettle~s. Because the controller uses the estimate, the LQI settling time increases from \goodsettle~s to \badsettle~s.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_estimator.png}
+\caption{Observer with a wrong initial estimate (LQI).}
+\label{fig:est}
+\end{figure}
+
+
+\subsection{Constant disturbance}
+A constant horizontal acceleration $a_c=0.5$~m/s$^2$ of the plate base is applied at $t=2$~s. The model becomes $\ddot x=\gamma(g\sin\alpha-a_c\cos\alpha)$. To hold the ball still the plate must tilt by $\arctan(a_c/g)=\tiltneed^\circ$, and all three controllers reach this angle (Fig.~\ref{fig:dist}).
+
+The steady state follows from the linearized model $\ddot x=k\alpha-\gamma a_c$. At rest $\ddot x=0$, so $\alpha_{ss}=\gamma a_c/k=a_c/g$.
+For PID and LQI, $\dot z=x$, so $z$ can only be constant when $x=0$: the integral state supplies the tilt and the ball returns to the center.
+For LQR there is no $z$, and at rest $\dot x=0$, so $\alpha_{ss}=-K_1x_{ss}$. Then
+\begin{equation}
+x_{ss}=-\frac{a_c}{gK_1}=-\LQRpredsf\text{ mm (full-state feedback).}
+\end{equation} In the simulation the offset is \LQRdfin~mm. It is larger because the observer does not know about the disturbance, so its estimates are biased. This result is the reason for using integral control.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_disturbance.png}
+\caption{Constant disturbance from $t=2$~s.}
+\label{fig:dist}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.85\columnwidth]{fig_twoaxis.png}
+\caption{Ball path with both axes controlled.}
+\label{fig:two}
+\end{figure}
+
+
+
+\subsection{Both axes together}
+Both axes are controlled at the same time on the full nonlinear model, starting from $(40,-30)$~mm (Fig.~\ref{fig:two}). The ball is within 1~mm of the center after \PIDtwos~s (PID) and \LQItwos~s (LQI). The path is almost a straight line, because $\cos\alpha>0.98$ for these tilts and the coupling in (\ref{eq:nl}) is small.
+
+
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.95\columnwidth]{fig_frequency.png}
+\caption{Loop gain, phase, $|S|$ and $|T|$ (continuous time, servo lag and observer included).}
+\label{fig:freq}
+\end{figure}
+
+\section{Frequency Domain and Robustness}
+The loop transfer function is computed at the plant input with the observer-based controller $C(s)$ and the servo lag: $L(s)=C(s)\,k/[s^2(\tau s+1)]$. This analysis is in continuous time and does not include the sampling. Fig.~\ref{fig:freq} shows $L$, $S=1/(1+L)$ and $T=L/(1+L)$. Because the two axes are decoupled, the largest singular value of the $2\times2$ sensitivity matrix equals $|S|$ of one axis.
+
+At $\tau=40$~ms the phase margins are \PIDPM$^\circ$ (PID), \LQIPM$^\circ$ (LQI) and \LQRPM$^\circ$ (LQR), and the peak of $|S|$ is \PIDSpeak, \LQISpeak{} and \LQRSpeak.
+
+The servo lag was not in the design model, so Table~\ref{tab:lag} shows how the margins change when $\tau$ grows. The delay margin is $\mathrm{PM}/\omega_c$. All three loops stay stable up to 160~ms, but the margins become small. LQR has the largest margins. The zero-order hold adds about $T_s/2=10$~ms of delay, which is less than all delay margins at the nominal $\tau$.
+
+\begin{table}[t]
+\centering
+\caption{Phase margin [deg] and delay margin [ms] versus servo time constant.}
+\label{tab:lag}
+\footnotesize
+\input{tab_margin.tex}
+\end{table}
+
+\section{Conclusion}
+The ball-and-plate was linearized into two double integrators that are controllable and observable from the position measurement. PID, LQR and LQI with a Luenberger observer all stabilize the nonlinear model with servo lag, sampling and noise.
+
+LQR gave the fastest response with the least effort and the largest margins, but it leaves an offset under a constant disturbance. PID and LQI remove the offset because of the integral state. PID is faster than LQI but overshoots more; their margins are similar. In short, LQR is better for transient response and PID/LQI are needed when constant disturbances are present.
+
+The study is simulation only. Future work is to measure $\tau$ and $\gamma$ on the real platform and test the controllers on hardware.
+
+\section*{Code}
+All results are generated by \texttt{ball\_plate\_project.py} (Python, NumPy, SciPy, Matplotlib). Code: \url{https://github.com/USERNAME/REPO}.
+
+\begin{thebibliography}{9}
+\bibitem{awtar2002} S. Awtar, C. Bernard, N. Boklund, A. Master, D. Ueda, and K. Craig, ``Mechatronic design of a ball-on-plate balancing system,'' \emph{Mechatronics}, vol. 12, no. 2, pp. 217--228, 2002.
+\bibitem{arcak} M. Arcak and K. Poolla, \emph{Linear Control Systems: Structure, Stability, Optimality}, 2026.
+\bibitem{murray} R. M. Murray, \emph{Optimization Based Control}, 2023.
+\bibitem{repo} IITdevv, ``moving-ball-balancing-platform,'' GitHub repository. [Online]. Available: \url{https://github.com/IITdevv/moving-ball-balancing-platform}
+\end{thebibliography}
+\end{document}

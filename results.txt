@@ -1,0 +1,55 @@
+== Linearization error of sin(a) ~ a ==
+   5 deg: error 0.13 %
+  10 deg: error 0.51 %
+  15 deg: error 1.15 %
+
+== Analysis ==
+  eigenvalues of A: [0. 0.]
+  one axis: rank ctrb = 2, rank obsv = 2
+  two axes: rank ctrb = 4, rank obsv = 4 (n = 4)
+  with integrator: rank ctrb(Aa, Ba) = 3 (n = 3)
+
+== Design ==
+  PID: Ki = 3.8532, Kp = 3.3394, Kd = 1.1131, poles [-3. +0.j  -2.4+1.8j -2.4-1.8j]
+  LQI: Ki = 2.0000, Kp = 4.0197, Kd = 1.2616, poles [-0.604+0.j    -4.118+2.496j -4.118-2.496j]
+  LQR: Ki = 0.0000, Kp = 3.3333, Kd = 1.1815, poles [-4.139+2.495j -4.139-2.495j]
+  Riccati by hand: p12 = 47.5705, p22 = 16.8608;  solver: 47.5705, 16.8608
+  observer L = [ 20. 200.], poles of A - LC: [-10.+10.j -10.-10.j]
+  separation check, eig([A-BK, BK; 0, A-LC]) = [-10.   -10.j    -10.   +10.j     -4.139 -2.495j  -4.139 +2.495j]
+
+== Regulation from x0 = 40 mm (nonlinear plant, servo, 50 Hz) ==
+  PID: settle 2.30 s, overshoot 34.3 %, peak tilt cmd 7.7 deg, IAE 23.7 mm s, effort 2.15 mrad^2 s
+  LQI: settle 4.29 s, overshoot 15.3 %, peak tilt cmd 9.2 deg, IAE 22.6 mm s, effort 2.41 mrad^2 s
+  LQR: settle 1.14 s, overshoot 0.1 %, peak tilt cmd 7.6 deg, IAE 13.8 mm s, effort 1.60 mrad^2 s
+  PID with 1 mm noise: position RMS 0.43 mm, tilt RMS 0.38 deg
+  LQI with 1 mm noise: position RMS 0.57 mm, tilt RMS 0.44 deg
+  LQR with 1 mm noise: position RMS 0.39 mm, tilt RMS 0.40 deg
+  wrong initial estimate: |position error| < 0.1 mm after 1.04 s; LQI settle 4.29 -> 4.62 s
+
+== Constant base acceleration a_c = 0.5 m/s^2 from t = 2 s ==
+  PID: peak |x| 25.4 mm, final x -0.00 mm, final tilt 2.92 deg
+  LQI: peak |x| 23.8 mm, final x -0.02 mm, final tilt 2.92 deg
+  LQR: peak |x| 28.2 mm, final x -28.21 mm, final tilt 2.92 deg
+  tilt needed: atan(a_c/g) = 2.92 deg; LQR full-state offset a_c/(g Kp) = 15.3 mm
+
+== Both axes from (x, y) = (40, -30) mm ==
+  PID: within 1 mm of center after 2.30 s
+  LQI: within 1 mm of center after 4.29 s
+
+== Margins vs servo time constant (continuous-time loop, observer included) ==
+  tau  20 ms PID: PM  33.3 deg, wc 5.49 rad/s, DM  106 ms, stable True
+  tau  20 ms LQI: PM  34.5 deg, wc 6.02 rad/s, DM  100 ms, stable True
+  tau  20 ms LQR: PM  37.9 deg, wc 5.77 rad/s, DM  115 ms, stable True
+  tau  40 ms PID: PM  27.3 deg, wc 5.40 rad/s, DM   88 ms, stable True
+  tau  40 ms LQI: PM  28.1 deg, wc 5.91 rad/s, DM   83 ms, stable True
+  tau  40 ms LQR: PM  31.8 deg, wc 5.68 rad/s, DM   98 ms, stable True
+  tau  80 ms PID: PM  16.9 deg, wc 5.13 rad/s, DM   57 ms, stable True
+  tau  80 ms LQI: PM  17.5 deg, wc 5.59 rad/s, DM   55 ms, stable True
+  tau  80 ms LQR: PM  21.5 deg, wc 5.39 rad/s, DM   70 ms, stable True
+  tau 120 ms PID: PM   8.6 deg, wc 4.82 rad/s, DM   31 ms, stable True
+  tau 120 ms LQI: PM   9.4 deg, wc 5.23 rad/s, DM   31 ms, stable True
+  tau 120 ms LQR: PM  13.7 deg, wc 5.07 rad/s, DM   47 ms, stable True
+  tau 160 ms PID: PM   2.0 deg, wc 4.53 rad/s, DM    8 ms, stable True
+  tau 160 ms LQI: PM   3.1 deg, wc 4.91 rad/s, DM   11 ms, stable True
+  tau 160 ms LQR: PM   7.7 deg, wc 4.77 rad/s, DM   28 ms, stable True
+  peak |S| at tau = 40 ms: PID 2.35, LQI 2.39, LQR 2.19
