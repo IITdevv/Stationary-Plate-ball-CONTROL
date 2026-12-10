@@ -1,0 +1,10 @@
+Region of attraction, grid 31x31, x0 in [-150,150] mm, v0 in [-1,1] m/s
+axis     PID: caught  52.1%  lost  47.9%  max catchable speed at x0=0: 0.60 m/s
+axis     LQR: caught  52.8%  lost  47.2%  max catchable speed at x0=0: 0.60 m/s
+axis     LQI: caught  52.1%  lost  47.9%  max catchable speed at x0=0: 0.60 m/s
+diagonal PID: caught  77.1%  lost  22.9%  max catchable speed at x0=0: 0.80 m/s
+diagonal LQR: caught  77.9%  lost  22.1%  max catchable speed at x0=0: 0.80 m/s
+diagonal LQI: caught  72.5%  lost  22.1%  max catchable speed at x0=0: 0.73 m/s
+PID: points that differ between axis and diagonal: 240 of 961
+LQR: points that differ between axis and diagonal: 242 of 961
+LQI: points that differ between axis and diagonal: 248 of 961

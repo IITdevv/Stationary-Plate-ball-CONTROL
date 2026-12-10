@@ -16,6 +16,8 @@ servo lag (40 ms), 50 Hz sampling, a 15 deg tilt limit and 1 mm camera noise.
 ```bash
 pip install -r requirements.txt
 python ball_plate_project.py     # all tests, figures and numbers (about 15 s)
+python roa.py                    # region of attraction (about 6 min; --plot redraws)
+python extras.py                 # circle tracking, mismatch, estimation error, singular values
 python animate.py                # live animation of the three controllers
 python animate.py --save         # same animation saved as ball_plate_demo.gif
 ```
@@ -25,6 +27,8 @@ python animate.py --save         # same animation saved as ball_plate_demo.gif
 | File | Content |
 |---|---|
 | `ball_plate_project.py` | model, analysis, controller design, simulation, frequency analysis |
+| `roa.py` | region of attraction grid for PID, LQR and LQI |
+| `extras.py` | circle tracking with feedforward, parameter mismatch, estimation error and observer sweep, singular values |
 | `animate.py` | animation (top view and side view) for PID, LQI and LQR |
 | `results.txt` | all printed numbers: ranks, gains, poles, metrics, margins |
 | `figures/` | report figures |

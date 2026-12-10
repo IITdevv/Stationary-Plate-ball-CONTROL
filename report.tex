@@ -71,7 +71,7 @@ The states, inputs and outputs are
 \bm u=\begin{bmatrix}\alpha\\\beta\end{bmatrix},\quad
 \bm y=\begin{bmatrix}x\\y\end{bmatrix}.
 \end{equation}
-The operating point is the ball at rest at the center of a level plate: $\bm x_e=\bm 0$, $\bm u_e=\bm 0$. Taking derivatives of (\ref{eq:nl}) at this point:
+The operating point is the ball at rest at the center of a level plate: $\bm x_e=\bm 0$, $\bm u_e=\bm 0$. With zero velocity and zero tilt, (\ref{eq:nl}) gives $f(\bm x_e,\bm u_e)=\bm 0$, so this is an equilibrium. Taking derivatives of (\ref{eq:nl}) at this point:
 \begin{align}
 \frac{\partial\ddot x}{\partial\alpha}&=\gamma g\cos\alpha=k, &
 \frac{\partial\ddot x}{\partial\beta}&=0,\nonumber\\
@@ -90,7 +90,7 @@ The two axes are identical and independent in the linear model. Each axis is a d
 \begin{equation}
 A_1=\begin{bmatrix}0&1\\0&0\end{bmatrix},\quad B_1=\begin{bmatrix}0\\k\end{bmatrix},\quad C_1=\begin{bmatrix}1&0\end{bmatrix}.
 \end{equation}
-The controllers are designed for one axis and the same gains are used on the other axis.
+The controllers are designed for one axis and the same gains are used on the other axis. This is exact, not an approximation: since $A$ and $B$ are block-diagonal, the Riccati equation of the full 4-state model splits into two copies of the one-axis equation. Solving the full problem numerically gives a $2\times4$ gain with the one-axis gains on the diagonal blocks and zeros elsewhere.
 
 \subsection{Discrete-time model}
 The camera and the controller run at $T_s=20$~ms with a zero-order hold. Since $A_1^2=0$, $e^{A_1T_s}=I+A_1T_s$, and
@@ -184,7 +184,7 @@ The error $\bm e=\bm x-\hat{\bm x}$ follows $\dot{\bm e}=(A_1-LC_1)\bm e$, where
 A_1-LC_1=\begin{bmatrix}-l_1&1\\-l_2&0\end{bmatrix},
 \end{equation}
 with characteristic polynomial $s^2+l_1s+l_2$.
-I placed the observer poles at $-10\pm10j$, about 2--3 times faster than the controller poles. Then $(s+10)^2+100=s^2+20s+200$ gives $L=[\Lone\;\;\Ltwo]^T$.
+I placed the observer poles at $-10\pm10j$, about 2--3 times faster than the controller poles. Then $(s+10)^2+100=s^2+20s+200$ gives $L=[\Lone\;\;\Ltwo]^T$. This choice is also a steady-state Kalman filter. For a double integrator the Kalman gain always has the form $L=[\sqrt2\,\omega,\;\omega^2]^T$ with $\omega=(q/r)^{1/4}$, and $L=[20,\,200]^T$ is this form with $\omega=14.1$~rad/s. With 1~mm camera noise it corresponds to an unknown acceleration of about 0.2~m/s$^2$ per sample.
 
 \textit{Separation principle.} With $\alpha=-K\hat{\bm x}=-K(\bm x-\bm e)$, the closed loop in $(\bm x,\bm e)$ is
 \begin{equation}
@@ -265,7 +265,14 @@ With 1~mm camera noise (average of 5 runs, $t>4$~s), the position RMS is \PIDnx,
 \end{figure*}
 
 \subsection{Observer}
-Fig.~\ref{fig:est} shows a run where the observer starts with a wrong estimate (10~mm and 20~mm/s). The position error is below 0.1~mm after \estsettle~s. Because the controller uses the estimate, the LQI settling time increases from \goodsettle~s to \badsettle~s.
+Fig.~\ref{fig:est} shows a run where the observer starts with a wrong estimate (10~mm and 20~mm/s). The position error is below 0.1~mm after \estsettle~s. Because the controller uses the estimate, the LQI settling time increases from \goodsettle~s to \badsettle~s. Fig.~\ref{fig:esterr}(a) shows the norm of the estimation error $\|\bm x_1-\hat{\bm x}\|$ (SI units) from a 40~mm wrong start. Without noise it converges to zero; with 1~mm camera noise it levels off at about $2\times10^{-3}$, mostly a velocity error of about 2~mm/s. To see how the estimator dynamics affect the closed loop, only the observer poles were changed, to $-\sigma\pm\sigma j$ (Fig.~\ref{fig:esterr}(b), LQR loop). A slow observer ($\sigma=3$) makes the loop slow (1.94~s) and adds 6\% overshoot. A fast one ($\sigma=40$) settles in 0.88~s and raises the phase margin to $44^\circ$, but the camera noise then moves the plate by 2.5$^\circ$ RMS, seven times more than at $\sigma=10$, for only 0.26~s faster settling. The chosen $\sigma=10$ is at the knee of this trade-off.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_esterr.png}
+\caption{(a) Estimation error norm from a 40~mm wrong start. (b) Effect of the observer pole speed on settling time and on tilt jitter caused by camera noise (LQR loop).}
+\label{fig:esterr}
+\end{figure*}
 
 \begin{figure}[!t]
 \centering
@@ -313,12 +320,62 @@ Both axes are controlled at the same time on the full nonlinear model, starting 
 \label{fig:freq}
 \end{figure}
 
+\subsection{Tracking a circle}
+To test tracking, the reference moves around a 50~mm circle every 6~s, so both axes move at once. Each controller uses the error $x-r$ and $\hat v-\dot r$, with no feedforward, and the camera noise is on. The RMS tracking error over the last lap is 2.1~mm (PID), 2.3~mm (LQR) and 2.1~mm (LQI) (Fig.~\ref{fig:circle}). The integral term does not help here, because a circle is not a constant reference. The ball runs about 2~mm outside the circle: from $r$ to $x$ the LQR loop is $(kK_2s+kK_1)/(s^2+kK_2s+kK_1)$, whose magnitude at $\omega=1.05$~rad/s is 1.04. Adding a feedforward tilt computed from the model, $\sin\alpha_{\rm ff}=\ddot r/(\gamma g)$, removes most of this error: the RMS error drops to 0.60~mm (LQR) and 0.64~mm (LQI), and the ball stays on the 50~mm circle. PID with the same feedforward reaches 0.66~mm, so the improvement comes from using the model, not from the type of feedback controller. The remaining error is mostly camera noise passing through the observer.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_circle.png}
+\caption{Tracking a 50~mm circle with feedback only and with model feedforward (FF): last lap (left) and tracking error (right).}
+\label{fig:circle}
+\end{figure}
+
+\subsection{Region of attraction}
+The linear model is stable from any initial condition, but the real loop is not, because of the $15^\circ$ tilt limit and the edge of the plate. I estimated the region of attraction on a $31\times31$ grid of initial position $x_0\in[-150,150]$~mm and speed $v_0\in[-1,1]$~m/s, using the full nonlinear model with all limits and no noise. The observer starts at $\hat v=0$, since the arrival speed is unknown. A point counts as caught if the ball stays within 2~mm of the center for the last second of a 6~s run, and as lost if it leaves a 300~mm plate (Fig.~\ref{fig:roa}).
+
+All three controllers catch about 52\% of the grid and up to 0.6~m/s from the center. They are similar because near the boundary all of them saturate at $15^\circ$. The physical limit for any controller is to brake at $a_{\max}=k\sin15^\circ=1.81$~m/s$^2$ from the start, so the ball can stop only if $v_0^2/(2a_{\max})$ is less than the distance to the edge (dashed curve). This gives 0.74~m/s at the center, so the controllers reach about 80\% of it. The rest is lost to the servo lag, the rate limit and the time the observer needs to estimate the speed.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{roa.png}
+\caption{Region of attraction. Each line is the catch boundary of one controller; starts inside it are caught. Dashed: braking limit at $15^\circ$.}
+\label{fig:roa}
+\end{figure}
+
 \section{Frequency Domain and Robustness}
-The loop transfer function is computed at the plant input with the observer-based controller $C(s)$ and the servo lag: $L(s)=C(s)\,k/[s^2(\tau s+1)]$. This analysis is in continuous time and does not include the sampling. Fig.~\ref{fig:freq} shows $L$, $S=1/(1+L)$ and $T=L/(1+L)$. Because the two axes are decoupled, the largest singular value of the $2\times2$ sensitivity matrix equals $|S|$ of one axis.
+The loop transfer function is computed at the plant input with the observer-based controller $C(s)$ and the servo lag: $L(s)=C(s)\,k/[s^2(\tau s+1)]$. This analysis is in continuous time and does not include the sampling. Fig.~\ref{fig:freq} shows $L$, $S=1/(1+L)$ and $T=L/(1+L)$. For the MIMO loop, Fig.~\ref{fig:sigma} shows the largest and smallest singular values of the $2\times2$ matrices $S$ and $T$. Because the two axes are decoupled, $S=\mathrm{diag}(s,s)$, so $\sigma_{\max}=\sigma_{\min}=|s|$; the computed curves agree to machine precision. With coupling, the two curves would separate.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_sigma.png}
+\caption{Singular values of the $2\times2$ sensitivity $S$ and complementary sensitivity $T$.}
+\label{fig:sigma}
+\end{figure}
 
 At $\tau=40$~ms the phase margins are \PIDPM$^\circ$ (PID), \LQIPM$^\circ$ (LQI) and \LQRPM$^\circ$ (LQR), and the peak of $|S|$ is \PIDSpeak, \LQISpeak{} and \LQRSpeak.
 
 The servo lag was not in the design model, so Table~\ref{tab:lag} shows how the margins change when $\tau$ grows. The delay margin is $\mathrm{PM}/\omega_c$. All three loops stay stable up to 160~ms, but the margins become small. LQR has the largest margins. The zero-order hold adds about $T_s/2=10$~ms of delay, which is less than all delay margins at the nominal $\tau$.
+
+To see where the margin goes, I computed the LQR phase margin with one effect added at a time. With full state feedback and no servo it is $72^\circ$. The 40~ms servo alone lowers it to $53^\circ$, and the observer alone lowers it to $44^\circ$. With both, it is $32^\circ$. The observer costs the most, because it adds phase lag near the crossover frequency.
+
+\textit{Parameter mismatch.} The plant was changed while the controllers and observer kept the nominal $k$ (Table~\ref{tab:mm}). All three stay stable. A smaller gain makes PID overshoot more, while LQR changes little. The LQR offset under the 0.5~m/s$^2$ disturbance stays at 28.2~mm in every case, because the tilt needed to hold the ball, $\alpha=a/g$, does not depend on $\gamma$.
+
+\begin{table}[t]
+\centering
+\caption{Settling time [s] and overshoot [\%] from 40~mm with a mismatched plant.}
+\label{tab:mm}
+\footnotesize
+\begin{tabular}{lccc}
+\hline
+Plant & PID & LQR & LQI\\
+\hline
+Nominal, $\gamma=5/7$ & 2.30, 34 & 1.14, 0 & 4.29, 15\\
+Hollow ball, $\gamma=3/5$ & 1.89, 43 & 1.15, 5 & 4.23, 22\\
+$k-20\%$ & 1.80, 46 & 1.25, 6 & 4.21, 24\\
+$k+20\%$ & 2.46, 25 & 1.17, 0 & 4.35, 12\\
+\hline
+\end{tabular}
+\end{table}
 
 \begin{table}[t]
 \centering
@@ -329,14 +386,14 @@ The servo lag was not in the design model, so Table~\ref{tab:lag} shows how the 
 \end{table}
 
 \section{Conclusion}
-The ball-and-plate was linearized into two double integrators that are controllable and observable from the position measurement. PID, LQR and LQI with a Luenberger observer all stabilize the nonlinear model with servo lag, sampling and noise.
+The ball-and-plate was linearized into two double integrators that are controllable and observable from the position measurement. PID, LQR and LQI with a Luenberger observer all stabilize the nonlinear model with servo lag, sampling and noise, track a moving circle within about 2~mm (0.6~mm with model feedforward), and stay stable with $\pm20\%$ error in the plant gain.
 
-LQR gave the fastest response with the least effort and the largest margins, but it leaves an offset under a constant disturbance. PID and LQI remove the offset because of the integral state. PID is faster than LQI but overshoots more; their margins are similar. In short, LQR is better for transient response and PID/LQI are needed when constant disturbances are present.
+LQR gave the fastest response with the least effort and the largest margins, but it leaves an offset under a constant disturbance. PID and LQI remove the offset because of the integral state. PID is faster than LQI but overshoots more; their margins are similar. In short, LQR is better for transient response and PID/LQI are needed when constant disturbances are present. For large initial speeds the $15^\circ$ tilt limit, not the choice of controller, decides whether the ball can be caught.
 
 The study is simulation only. Future work is to measure $\tau$ and $\gamma$ on the real platform and test the controllers on hardware.
 
 \section*{Code}
-All results are generated by \texttt{ball\_plate\_project.py} (Python, NumPy, SciPy, Matplotlib). Code: \url{https://github.com/IITdevv/Stationary-Plate-ball-CONTROL}.
+All results are generated by \texttt{ball\_plate\_project.py}, with the region of attraction in \texttt{roa.py} and the tracking, mismatch, estimation and singular-value studies in \texttt{extras.py} (Python, NumPy, SciPy, Matplotlib). Code: \url{https://github.com/IITdevv/Stationary-Plate-ball-CONTROL}.
 
 \begin{thebibliography}{9}
 \bibitem{awtar2002} S. Awtar, C. Bernard, N. Boklund, A. Master, D. Ueda, and K. Craig, ``Mechatronic design of a ball-on-plate balancing system,'' \emph{Mechatronics}, vol. 12, no. 2, pp. 217--228, 2002.

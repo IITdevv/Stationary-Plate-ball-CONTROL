@@ -1,0 +1,25 @@
+1. Singular values of the 2x2 S and T (loop broken at the plant inputs, servo and observer included)
+   PID: peak sigma_max(S) = 2.35, peak sigma_max(T) = 2.15, max |sigma_max - sigma_min| = 0.0e+00
+   LQR: peak sigma_max(S) = 2.19, peak sigma_max(T) = 1.83, max |sigma_max - sigma_min| = 0.0e+00
+   LQI: peak sigma_max(S) = 2.39, peak sigma_max(T) = 2.06, max |sigma_max - sigma_min| = 0.0e+00
+2. Parameter mismatch (controller and observer keep the nominal k = 7.0); 40 mm start, noise off; offset = final x under 0.5 m/s^2 disturbance
+   nominal (solid ball)       PID 2.30 s / 34% / 0.0 mm   LQR 1.14 s / 0% / -28.2 mm   LQI 4.29 s / 15% / -0.0 mm
+   hollow ball, gamma = 3/5   PID 1.89 s / 43% / 0.0 mm   LQR 1.15 s / 5% / -28.2 mm   LQI 4.23 s / 22% / -0.0 mm
+   k - 20%                    PID 1.80 s / 46% / -0.0 mm   LQR 1.25 s / 6% / -28.2 mm   LQI 4.21 s / 24% / -0.0 mm
+   k + 20%                    PID 2.46 s / 25% / 0.0 mm   LQR 1.17 s / 0% / -28.2 mm   LQI 4.35 s / 12% / -0.0 mm
+3. Estimation: ||x - xhat|| (SI units, x in m and v in m/s) from a 40 mm wrong start; then observer-speed sweep
+   no noise: ||e|| from 0.134 to mean 0.0000 over the last 1 s
+   1 mm camera noise: ||e|| from 0.135 to mean 0.0024 over the last 1 s
+   poles -3 ± 3j: settling 1.94 s, overshoot 6%, tilt jitter 0.08 deg, phase margin 27.9 deg
+   poles -5 ± 5j: settling 1.58 s, overshoot 4%, tilt jitter 0.15 deg, phase margin 27.5 deg
+   poles -10 ± 10j: settling 1.14 s, overshoot 0%, tilt jitter 0.37 deg, phase margin 31.8 deg
+   poles -20 ± 20j: settling 0.89 s, overshoot 0%, tilt jitter 0.97 deg, phase margin 38.4 deg
+   poles -40 ± 40j: settling 0.88 s, overshoot 0%, tilt jitter 2.54 deg, phase margin 44.2 deg
+4. Circle tracking: radius 50 mm, period 6 s, both axes, 1 mm noise; feedback on (x - r, v - r_dot); FF = feedforward tilt from the model, sin(alpha_ff) = r_ddot/(gamma g)
+   PID      : RMS error over last lap 2.06 mm, mean radius 51.4 mm
+   LQR      : RMS error over last lap 2.30 mm, mean radius 52.2 mm
+   LQR + FF : RMS error over last lap 0.60 mm, mean radius 50.0 mm
+   LQI + FF : RMS error over last lap 0.64 mm, mean radius 49.9 mm
+   (check) PID + FF: RMS 0.66 mm
+   (check) LQI + FF: RMS 0.64 mm
+   (check) LQI no FF: RMS 2.07 mm
